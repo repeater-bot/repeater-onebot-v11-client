@@ -16,7 +16,12 @@ class HTTPTransport(AsyncHTTPTransport):
             "Sending request: \n{curl_str}\n",
             curl_str = curlify.to_curl(),
         )
-        return await super().handle_async_request(request)
+        result = await super().handle_async_request(request)
+        logger.info(
+            "Received response: \n{curl_str}\n",
+            curl_str = curlify.to_curl(),
+        )
+        return result
 
 http_transport = HTTPTransport(
     verify = ssl_context.get_ssl_context(),
