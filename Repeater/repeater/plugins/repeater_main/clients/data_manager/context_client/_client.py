@@ -74,6 +74,19 @@ class ContextClient(UserDataClient):
             )
         else:
             return Response(response)
+    # endregion
+
+    # region set context
+    async def set_context(self, contents: list[ContentUnit]) -> Response[None]:
+        logger.info("Setting context")
+        response = await self.client.post(
+            self.join_url_static(SET_CONTEXT_ROUTE, self.namespace_str),
+            content = orjson.dumps([data.model_dump() for data in contents]),
+            headers = {"Content-Type": "application/json; charset=utf-8"},
+        )
+        return Response(
+            response
+        )
 
     async def get_context_contents(self, branch_id: str | None = None) -> Response[list[str]]:
         logger.info("Getting context contents")
