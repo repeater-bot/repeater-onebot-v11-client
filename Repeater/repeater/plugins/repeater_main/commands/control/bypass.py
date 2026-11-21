@@ -46,9 +46,13 @@ class Bypass(CommandPackage):
             copied_persona_info = persona_info.copy(
                 args = args
             )
+            copied_send_core = send_msg.send_core.copy(
+                persona_info = copied_persona_info,
+                send_target = SendType.API
+            )
             copied_send_msg = send_msg.copy(
                 component = package_instance.component,
-                send_target = SendType.API
+                send_core = copied_send_core
             )
             await CommandCaller.horizontal_enter_wait_created(
                 package_instance,

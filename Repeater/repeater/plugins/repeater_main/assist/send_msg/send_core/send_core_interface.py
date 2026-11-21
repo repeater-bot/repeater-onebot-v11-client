@@ -231,7 +231,7 @@ class BaseSendCore:
             send_hook: list[SEND_HOOK] | None | NoGive = nogive,
             render_hook: list[RENDER_HOOK] | None | NoGive = nogive,
         ) -> "BaseSendCore ":
-        persona_info = persona_info if not is_no_give(persona_info) else self._persona_info.copy()
+        persona_info = persona_info if not is_no_give(value=persona_info) else self._persona_info.copy()
         matcher = matcher if not is_no_give(matcher) else self._matcher
         reply = reply if not is_no_give(reply) else self._reply
         prefix = prefix if not is_no_give(prefix) else self._prefix
@@ -317,6 +317,27 @@ class BaseSendCore:
             case SendType.MATCHER:
                 if self._matcher is None:
                     raise ValueError("Matcher can't be a target, because it's not given.")
+    
+    def add_send_hook(self, hook: SEND_HOOK) -> None:
+        """
+        添加一个发送钩子
+
+        :param hook: 发送钩子
+        """
+        if self._send_hook is None:
+            self._send_hook = []
+        self._send_hook.append(hook)
+
+    def add_render_hook(self, hook: RENDER_HOOK) -> None:
+        """
+        添加一个渲染钩子
+
+        :param hook: 渲染钩子
+        """
+        if self._render_hook is None:
+            self._render_hook = []
+        self._render_hook.append(hook)
+    
     @staticmethod
     def handler_finished() -> NoReturn:
         """

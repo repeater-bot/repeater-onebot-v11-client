@@ -46,7 +46,7 @@ class RemoteNoPromptEcho(CommandPackage):
             message = persona_info.make_message(message_str)
             match mode:
                 case "group":
-                    remote_send_msg = send_msg.copy(
+                    remote_send_core = send_msg.send_core.copy(
                         target = Scene(
                             source = MessageSource.GROUP,
                             id = id,
@@ -54,7 +54,7 @@ class RemoteNoPromptEcho(CommandPackage):
                         send_target = SendType.API,
                     )
                 case "private":
-                    remote_send_msg = send_msg.copy(
+                    remote_send_core = send_msg.send_core.copy(
                         target = Scene(
                             source = MessageSource.PRIVATE,
                             id = id,
@@ -64,6 +64,10 @@ class RemoteNoPromptEcho(CommandPackage):
                 case _:
                     await send_msg.send_prompt("Invalid mode, only 'group' or 'private' is allowed.")
                     send_msg.break_handler()
+            
+            remote_send_msg = send_msg.copy(
+                send_core = remote_send_core,
+            )
             remote_message = persona_info.copy(
                 args = message,
             )

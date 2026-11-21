@@ -66,10 +66,19 @@ class RenderToText(CommandPackage):
             copied_persona_info = persona_info.copy(
                 args = args
             )
+            if send_msg.send_core.render_hook is not None:
+                copied_render_hook = send_msg.send_core.render_hook.copy()
+                copied_render_hook.append(render_hook)
+            else:
+                copied_render_hook = [render_hook]
+            copied_send_core = send_msg.send_core.copy(
+                persona_info = copied_persona_info,
+                send_target = SendType.API,
+                render_hook = copied_render_hook
+            )
             copied_send_msg = send_msg.copy(
                 component = package_instance.component,
-                send_target = SendType.API,
-                render_hook = render_hook
+                send_core = copied_send_core
             )
             result = await CommandCaller.horizontal_call(
                 package_instance,
