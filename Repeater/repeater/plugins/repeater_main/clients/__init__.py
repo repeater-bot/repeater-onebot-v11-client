@@ -14,3 +14,17 @@ from .watermark import *
 from .workspace_client import *
 from .content_role import ContentRole
 from .content_unit import ContentUnit
+from .content_block import (
+    ContentBlockType,
+    ContentBlock,
+    is_content_block,
+    TextBlock,
+    ImageUrlBlock,
+    ImageBlock,
+    VideoUrlBlock,
+    VideoBlock,
+    AudioDataBlock,
+    AudioBlock,
+    FileDataBlock,
+    FileBlock,
+)

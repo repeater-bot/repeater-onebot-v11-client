@@ -25,8 +25,8 @@ class InjectAssistantContent(CommandPackage):
         context_client = ContextClient(persona_info, user_config)
         response = await context_client.inject_context(
             content_unit=ContentUnit(
-                role=ContentRole.ASSISTANT,
-                content=persona_info.message_stripped_str
+                role = ContentRole.ASSISTANT,
+                content = persona_info.message_stripped_str
             )
         )
 

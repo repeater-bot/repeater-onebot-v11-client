@@ -32,8 +32,8 @@ class GetLastContent(CommandPackage):
             elif len(context) > 0:
                 last_content = context[-1]
                 await send_msg.send_chat_response(
-                    last_content.reasoning_content,
-                    last_content.content
+                    reasoning_content = last_content.reasoning_content,
+                    content = last_content.content
                 )
             else:
                 await send_msg.send_error("Error: Context Data is Empty")

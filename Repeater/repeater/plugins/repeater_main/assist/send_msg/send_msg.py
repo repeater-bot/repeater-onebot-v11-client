@@ -8,13 +8,28 @@ from pathlib import Path
 from nonebot.adapters.onebot.v11 import MessageSegment, Message
 from ..assist_func import (
     text_length_score,
+    text_content_cutter,
 )
 from ...client_configs import REPEATER_DEBUG_MODE, storage_configs
 from ..network import HTTPCode
 from ..persona_info import PersonaInfo
 from ..scene import Scene
 from ..namespace import Namespace
-from ..response.response import Response
+from ..response import Response
+from ...clients import (
+    ContentBlockType,
+    ContentBlock,
+    is_content_block,
+    TextBlock,
+    ImageUrlBlock,
+    ImageBlock,
+    VideoUrlBlock,
+    VideoBlock,
+    AudioDataBlock,
+    AudioBlock,
+    FileDataBlock,
+    FileBlock,
+)
 from ..special_values import NoGive, nogive, is_no_give
 from typing import (
     Iterable,
@@ -1669,13 +1684,38 @@ class SendMsg:
         :return: 文本消息
         """
         return MessageSegment.text(content)
+
+    @staticmethod
+    def _get_content_text(content: str | list[ContentBlock], response_max_length: int | None = 100) -> list[str]:
+        buffer: list[str] = []
+        if isinstance(content, str):
+            buffer.append("```")
+            if response_max_length is None:
+                buffer.append(content)
+            else:
+                buffer.append(text_content_cutter(content, response_max_length))
+            buffer.append("```")
+        elif isinstance(content, list):
+            for sub_content_block in content:
+                if isinstance(sub_content_block, TextBlock):
+                    buffer.append("```")
+                    if response_max_length is None:
+                        buffer.append(sub_content_block.text)
+                    else:
+                        buffer.append(text_content_cutter(sub_content_block.text, response_max_length))
+                    buffer.append("```")
+                elif isinstance(sub_content_block, ImageBlock):
+                    buffer.append(f"![{sub_content_block.image_url.url}]({sub_content_block.image_url.url})")
+                else:
+                    buffer.append(f"[Content {sub_content_block.__class__.__name__}]")
+        return buffer
     
     @overload
     async def send_chat_response(
             self,
             reasoning_content: str | None = None,
             tools_content: str | None = None,
-            content: str = "",
+            content: str | list[ContentBlock] = "",
             title: str | None = None,
             document_bottom_comment: str | None = None,
             style: str | None = None,
@@ -1690,7 +1730,7 @@ class SendMsg:
             self,
             reasoning_content: str | None = None,
             tools_content: str | None = None,
-            content: str = "",
+            content: str | list[ContentBlock] = "",
             title: str | None = None,
             document_bottom_comment: str | None = None,
             style: str | None = None,
@@ -1704,7 +1744,7 @@ class SendMsg:
             self,
             reasoning_content: str | None = None,
             tools_content: str | None = None,
-            content: str = "",
+            content: str | list[ContentBlock] = "",
             title: str | None = None,
             document_bottom_comment: str | None = None,
             style: str | None = None,
@@ -1757,7 +1797,7 @@ class SendMsg:
                 )
             )
         
-        if content:
+        if isinstance(content, str) and content:
             if self.text_length_score(content) >= self.text_length_score_threshold:
                 tasks.append(
                     asyncio.create_task(
@@ -1777,6 +1817,22 @@ class SendMsg:
                         self._get_text_message(content)
                     )
                 )
+        elif isinstance(content, list) and content:
+            tasks.append(
+                asyncio.create_task(
+                    self.render_text_to_msg_segment(
+                    message = "\n".join(
+                        self._get_content_text(
+                            content
+                        )
+                    ),
+                    title = title,
+                    document_bottom_comment = document_bottom_comment,
+                    style = style,
+                    html_template = html_template
+                    )
+                )
+            )
         else:
             tasks.append(
                 asyncio.create_task(

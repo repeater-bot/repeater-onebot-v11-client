@@ -17,8 +17,14 @@ from ....assist import (
     ErrorResponse,
     text_content_cutter,
 )
-from ..response_body import ChatResponse
+from ...content_block import (
+    TextBlock,
+    ImageBlock,
+    ContentBlock
+)
 from ...content_role import ContentRole
+from ...content_unit import ContentUnit
+from ..response_body import ChatResponse
 from ....logger import logger as base_logger
 from ....client_configs import storage_configs, ChatOutputMode
 from typing_extensions import deprecated
@@ -89,14 +95,15 @@ class ChatSendMsg(SendMsg):
                 if content.tool_call_id:
                     sub_buffer: list[str] = []
                     sub_buffer.append(f"[Tool Response] {content.tool_call_id}")
-                    sub_buffer.append("```")
-                    if response_max_length is not None:
-                        sub_buffer.append(text_content_cutter(content.content, response_max_length))
-                    else:
-                        sub_buffer.append(content.content)
-                    sub_buffer.append("```")
-                    buffer.append("\n".join(sub_buffer))
-
+                    sub_buffer.extend(
+                        (
+                            f"> {line}"
+                            for line in self._get_content_text(
+                                content = content.content,
+                                response_max_length = response_max_length
+                            )
+                        )
+                    )
         return "\n\n".join(buffer)
 
     @property
@@ -106,8 +113,15 @@ class ChatSendMsg(SendMsg):
         buffer: list[str] = []
         for content in self._data.context.context_list:
             if content.role == ContentRole.ASSISTANT:
-                if content.content and content.content.strip():
-                    buffer.append(content.content)
+                buffer.extend(
+                    (
+                        f"> {line}"
+                        for line in self._get_content_text(
+                            content = content.content,
+                            response_max_length = None
+                        )
+                    )
+                )
         merged_content = "\n\n---\n\n".join(buffer)
         if self._strip:
             merged_content = merged_content.strip()

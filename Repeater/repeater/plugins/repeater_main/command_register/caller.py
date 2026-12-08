@@ -1200,7 +1200,7 @@ class CommandCaller:
             reply: bool = True,
             break_code: int = 0,
             continue_handler: bool = False
-        ):
+        ) -> bool | None: # only return None
             nonlocal cls, task_id, persona_info
 
             send_datas = SendDatas(
@@ -1218,8 +1218,12 @@ class CommandCaller:
                         if listener is not None:
                             listener.set_result(send_datas)
 
-        send_hooks = send_msg.send_core.send_hook or []
-        send_hooks.append(get_message_outputs)
+        if send_msg.send_core.send_hook is None:
+            send_hooks = [get_message_outputs]
+        else:
+            send_hooks = send_msg.send_core.send_hook
+            send_hooks.append(get_message_outputs)
+
         copied_send_core = send_msg.send_core.copy(
             send_hook = send_hooks
         )
