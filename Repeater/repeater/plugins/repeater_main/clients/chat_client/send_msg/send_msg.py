@@ -1,29 +1,18 @@
 import asyncio
 
 from nonebot.adapters.onebot.v11 import Message, MessageSegment
-from nonebot.internal.matcher.matcher import Matcher
-from typing import NoReturn, Type, Callable, overload, Literal
+from typing import NoReturn, Callable, overload, Literal
 
 from ....assist import (
-    PersonaInfo,
     Response,
     SendMsg,
     BaseSendCore,
-    SendType,
-    SEND_HOOK,
-    RENDER_HOOK,
-    Scene,
     ChatTTSAPI,
     ErrorResponse,
-    text_content_cutter,
 )
-from ...content_block import (
-    TextBlock,
-    ImageBlock,
-    ContentBlock
+from ....assist import (
+    ContentRole,
 )
-from ...content_role import ContentRole
-from ...content_unit import ContentUnit
 from ..response_body import ChatResponse
 from ....logger import logger as base_logger
 from ....client_configs import storage_configs, ChatOutputMode

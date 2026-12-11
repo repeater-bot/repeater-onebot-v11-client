@@ -1,14 +1,9 @@
 from nonebot import logger
-from ....assist import PersonaInfo, SendMsg, Response
-from ....cmd_info import CmdTypes
-from ....command_register import(
-    CommandCaller
-)
-from ....clients import (
-    ContextClient,
-    ChatClient,
+from ....assist import (
+    PersonaInfo,
+    SendMsg,
+    Response,
     ContentRole,
-    ChatResponse,
     ContentBlockType,
     ContentBlock,
     is_content_block,
@@ -17,6 +12,15 @@ from ....clients import (
     VideoBlock,
     AudioBlock,
     FileBlock,
+)
+from ....cmd_info import CmdTypes
+from ....command_register import(
+    CommandCaller
+)
+from ....clients import (
+    ContextClient,
+    ChatClient,
+    ChatResponse
 )
 from ..._bases import BaseChat, SendMessage
 

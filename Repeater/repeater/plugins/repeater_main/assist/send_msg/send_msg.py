@@ -1,4 +1,3 @@
-import time
 import asyncio
 
 from io import BytesIO
@@ -16,19 +15,11 @@ from ..persona_info import PersonaInfo
 from ..scene import Scene
 from ..namespace import Namespace
 from ..response import Response
-from ...clients import (
-    ContentBlockType,
+# circular import
+from ..base_client import (
     ContentBlock,
-    is_content_block,
     TextBlock,
-    ImageUrlBlock,
     ImageBlock,
-    VideoUrlBlock,
-    VideoBlock,
-    AudioDataBlock,
-    AudioBlock,
-    FileDataBlock,
-    FileBlock,
 )
 from ..special_values import NoGive, nogive, is_no_give
 from typing import (

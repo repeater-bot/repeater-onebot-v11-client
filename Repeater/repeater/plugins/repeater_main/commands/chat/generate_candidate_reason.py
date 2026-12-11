@@ -1,5 +1,5 @@
-from ...clients import ChatClient, ContentRole, ChatResponse
-from ...assist import PersonaInfo, SendMsg, Response
+from ...clients import ChatClient, ChatResponse
+from ...assist import PersonaInfo, SendMsg, Response, ContentRole
 from ...command_register import CommandCaller
 from .._bases import BaseChat, SendMessage
 

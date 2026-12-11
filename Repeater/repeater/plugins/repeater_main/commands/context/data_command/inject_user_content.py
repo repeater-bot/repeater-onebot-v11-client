@@ -1,10 +1,10 @@
-from ....assist import PersonaInfo, SendMsg
+from ....assist import PersonaInfo, SendMsg, ContentRole, ContentUnit
 from ....cmd_info import CmdTypes
 from ....command_register import(
     CommandCaller,
     CommandPackage
 )
-from ....clients import ContextClient, ContentRole, ContentUnit
+from ....clients import ContextClient
 
 @CommandCaller.register
 class InjectUserContent(CommandPackage):

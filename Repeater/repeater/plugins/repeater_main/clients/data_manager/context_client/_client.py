@@ -2,7 +2,7 @@ import httpx
 import orjson
 
 from ....client_configs import *
-from ....assist import Response
+from ....assist import Response, ContentUnit
 from ....logger import logger as base_logger
 from ._response import (
     WithdrawResponse,
@@ -11,7 +11,6 @@ from ._response import (
     ContextPairsResponse
 )
 from .._base_user_data_client import UserDataClient
-from ...content_unit import ContentUnit
 
 logger = base_logger.bind(module = "Context.Core")
 

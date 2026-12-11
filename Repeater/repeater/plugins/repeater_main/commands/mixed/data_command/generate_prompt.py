@@ -1,12 +1,12 @@
 from nonebot import logger
-from ....assist import PersonaInfo, SendMsg
+from ....assist import PersonaInfo, SendMsg, ContentRole, TextBlock
 from ....cmd_info import CmdTypes
 from ....command_register import(
     CommandCaller,
     CommandPackage
 )
 from ....storage import async_text_storage
-from ....clients import PromptClient, ChatClient, ContentRole, TextBlock
+from ....clients import PromptClient, ChatClient
 from ._default_meta_prompt import META_PROMPT
 
 
