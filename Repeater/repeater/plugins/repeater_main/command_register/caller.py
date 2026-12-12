@@ -81,6 +81,7 @@ class CommandCaller:
     # 消息监听器
     message_listener: dict[uuid.UUID, ListenerPackage] = {}
     message_listener_map: dict[Namespace | Scene, set[uuid.UUID]] = {}
+    low_priority_listener_map: dict[Namespace | Scene, set[uuid.UUID]] = {}
     message_listener_lock: asyncio.Lock = asyncio.Lock()
 
     # 发送监听器
@@ -318,6 +319,7 @@ class CommandCaller:
             
             cls.message_listener = {}
             cls.message_listener_map = {}
+            cls.low_priority_listener_map = {}
 
         async with cls.running_lock:
             for runnings in cls.runnings.values():
@@ -622,23 +624,29 @@ class CommandCaller:
         target: Namespace | Scene,
         timeout: int | float | None = None,
         auto_cancel: bool = False,
-        block_propagation: bool | Callable[[PersonaInfo], bool] = False
+        block_propagation: bool | Callable[[PersonaInfo], bool] = False,
+        low_priority: bool = False
     ) -> PersonaInfo:
         """
-        Wait for the message.
+        Wait for one message that reaches the target.
 
-        :param target: The target of listening.
-        :param timeout: The timeout of waiting.
-        :param auto_cancel: Whether to cancel the waiting when the message is received.
+        The listener is one-shot: it leaves the listener tables as soon as a message is
+        delivered, so a loop must call this again for every message. Use `message_future`
+        instead when the listener id is needed, e.g. to cancel the wait from another task.
+
+        :param target: The target of listening: a `Namespace` or a `Scene`.
+        :param timeout: The timeout of waiting; `None` waits without a deadline.
+        :param auto_cancel: Whether to remove the listener from the tables once its future is done.
         :param block_propagation: Prevents messages from being passed backward to other handlers.
-        :param listen_group: Whether to listen to group messages.
+        :param low_priority: Deliver through `LowFrameworkMessageListener`, the lowest-priority handler in the process: the message arrives only after every other handler has run, and a message blocked by an earlier handler never arrives at all.
         :return: `PersonaInfo` object.
         """
         future = await cls.message_future(
             target = target,
             timeout = timeout,
             auto_cancel = auto_cancel,
-            block_propagation = block_propagation
+            block_propagation = block_propagation,
+            low_priority = low_priority
         )
         result = await future
         return result
@@ -649,17 +657,25 @@ class CommandCaller:
         target: Namespace | Scene,
         timeout: int | float | None = None,
         auto_cancel: bool = False,
-        block_propagation: bool | Callable[[PersonaInfo], bool] = False
+        block_propagation: bool | Callable[[PersonaInfo], bool] = False,
+        low_priority: bool = False
     ) -> ListenerPackage:
         """
-        Create a Future to wait for the message.
+        Create a listener and hand back its package without waiting for a message.
 
-        :param target: The target of listening.
-        :param timeout: The timeout of waiting.
-        :param auto_cancel: Whether to cancel the Future when it is done.
+        The package exposes `id` and `future`; awaiting it yields the message. Unlike
+        `wait_message`, the id exists before the message arrives, which is what makes
+        cancellation possible: a task cancelled while waiting must call
+        `cancel_message_future(id)`. Otherwise the dead listener stays in the tables, and the
+        next message calls `set_result` on a cancelled future and raises `InvalidStateError`,
+        breaking message dispatch.
+
+        :param target: The target of listening: a `Namespace` or a `Scene`.
+        :param timeout: The timeout of waiting; `None` waits without a deadline.
+        :param auto_cancel: Whether to remove the listener from the tables once its future is done.
         :param block_propagation: Prevents messages from being passed backward to other handlers.
-        :param listen_group: Whether to listen to group messages.
-        :return: The `Future` object.
+        :param low_priority: Deliver through `LowFrameworkMessageListener`, the lowest-priority handler in the process: the message arrives only after every other handler has run, and a message blocked by an earlier handler never arrives at all.
+        :return: The `ListenerPackage` object.
         """
         source: uuid.UUID | None = cls._task_id.get()
         identity: CommandPackage[Any] | None = cls._identity.get()
@@ -685,7 +701,10 @@ class CommandCaller:
                 target = str(target),
                 future = repr(future),
             )
-            cls.message_listener_map.setdefault(target, set()).add(listener_id)
+            if low_priority:
+                cls.low_priority_listener_map.setdefault(target, set()).add(listener_id)
+            else:
+                cls.message_listener_map.setdefault(target, set()).add(listener_id)
             cls.message_listener[listener_id] = listen_package
 
         if timeout is not None:
@@ -708,7 +727,10 @@ class CommandCaller:
                         )
                         listener = cls.message_listener.pop(listener_id, None)
                         if listener is not None:
-                            cls.message_listener_map.pop(target, None)
+                            if low_priority:
+                                cls.low_priority_listener_map.pop(target, None)
+                            else:
+                                cls.message_listener_map.pop(target, None)
                             # 与 report_message 抢锁时消息可能刚好先到；已投递就不再写异常，
                             # 也避免对已完成的 Future 调 set_exception。
                             if not listener.done():
@@ -759,7 +781,11 @@ class CommandCaller:
                         listener_map.discard(listener_id)
                         if not listener_map:
                             cls.message_listener_map.pop(listener.target, None)
-                            
+                    low_listener_map = cls.low_priority_listener_map.get(listener.target)
+                    if low_listener_map is not None:
+                        low_listener_map.discard(listener_id)
+                        if not low_listener_map:
+                            cls.low_priority_listener_map.pop(listener.target, None)
                 cls.message_listener.pop(listener_id, None)
                 logger.info(
                     "Cancel listener: {listener_id}",
@@ -2143,36 +2169,87 @@ class CommandCaller:
         return listeners
     
     @classmethod
-    async def report_message(cls, persona_info: PersonaInfo, send_msg: SendMsg, allow_block_propagation: bool = False):
+    def _report_message(
+        cls,
+        persona_info: PersonaInfo,
+    ):
+        namespace = persona_info.namespace
+        scene = persona_info.scene
+        listeners: list[ListenerPackage] = []
+        if namespace in cls.message_listener_map:
+            listener_ids = cls.message_listener_map.pop(namespace, None)
+            if listener_ids is not None:
+                listeners.extend(
+                    cls._submit_message(
+                        task_ids = listener_ids,
+                        persona_info = persona_info
+                    )
+                )
+
+        if scene in cls.message_listener_map:
+            listener_ids = cls.message_listener_map.pop(scene, None)
+            if listener_ids is not None:
+                listeners.extend(
+                    cls._submit_message(
+                        task_ids = listener_ids,
+                        persona_info = persona_info
+                    )
+                )
+        return listeners
+    
+    @classmethod
+    def _low_report_message(
+        cls,
+        persona_info: PersonaInfo,
+    ):
+        namespace = persona_info.namespace
+        scene = persona_info.scene
+        listeners: list[ListenerPackage] = []
+        if namespace in cls.low_priority_listener_map:
+            listener_ids = cls.low_priority_listener_map.pop(namespace, None)
+            if listener_ids is not None:
+                listeners.extend(
+                    cls._submit_message(
+                        task_ids = listener_ids,
+                        persona_info = persona_info
+                    )
+                )
+
+        if scene in cls.low_priority_listener_map:
+            listener_ids = cls.low_priority_listener_map.pop(scene, None)
+            if listener_ids is not None:
+                listeners.extend(
+                    cls._submit_message(
+                        task_ids = listener_ids,
+                        persona_info = persona_info
+                    )
+                )
+        return listeners
+    
+    @classmethod
+    async def report_message(
+        cls,
+        persona_info: PersonaInfo,
+        send_msg: SendMsg,
+        allow_block_propagation: bool = False,
+        low_priority: bool = False,
+    ):
         """
         Submits a new message to the listening system.
         
         :param persona_info: The `PersonaInfo` object of the message
         """
-        namespace = persona_info.namespace
-        scene = persona_info.scene
         async with cls.message_listener_lock:
-            listeners: list[ListenerPackage] = []
-            if namespace in cls.message_listener_map:
-                listener_ids = cls.message_listener_map.pop(namespace, None)
-                if listener_ids is not None:
-                    listeners.extend(
-                        cls._submit_message(
-                            task_ids = listener_ids,
-                            persona_info = persona_info
-                        )
-                    )
 
-            if scene in cls.message_listener_map:
-                listener_ids = cls.message_listener_map.pop(scene, None)
-                if listener_ids is not None:
-                    listeners.extend(
-                        cls._submit_message(
-                            task_ids = listener_ids,
-                            persona_info = persona_info
-                        )
-                    )
-
+            if low_priority:
+                listeners = cls._low_report_message(
+                    persona_info = persona_info
+                )
+            else:
+                listeners = cls._report_message(
+                    persona_info = persona_info
+                )
+            
             for listener in listeners:
                 if not allow_block_propagation:
                     continue

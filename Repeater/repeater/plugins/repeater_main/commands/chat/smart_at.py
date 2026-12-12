@@ -24,10 +24,16 @@ class SmartAT(BaseChat):
         ```
     """
 
-    async def enter_check(self, persona_info: PersonaInfo, send_msg: SendMsg) -> bool:
+    async def _enter_check(self, persona_info: PersonaInfo, send_msg: SendMsg) -> bool:
         if not storage_configs.ignore_enter.allow_check_online:
             return False
         return not (await CommandCaller.exists_status(f"SmartAT_Block_{persona_info.scene_str}") and persona_info.enter_type is EnterType.Message)
+
+    async def enter_check(self, persona_info: PersonaInfo, send_msg: SendMsg) -> bool:
+        enter_check = await self._enter_check(persona_info, send_msg)
+        if not enter_check and send_msg.has_matcher:
+            send_msg.start_propagation()
+        return enter_check
 
     async def parse_message(
         self,

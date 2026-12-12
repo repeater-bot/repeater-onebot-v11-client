@@ -300,14 +300,19 @@ class ChatLoopSession:
         """
         每条消息一个 listener，并且自己持有 listener id。
 
-        不用 `wait_message` 是因为它不返回 listener id：任务被取消后那条监听会留在
-        `message_listener` 里，等这个场景再来消息时，框架会对一个已取消的 Future
-        调 `set_result` 并抛 `InvalidStateError`，把消息分发弄坏。自己持有 id 才能在
-        关停时先把它从表里摘掉，让 Future 干净地结束。
+        不用 `wait_message` 是因为它不返回 id：等待被取消后那条监听会留在表里，下一条
+        消息会对一个已取消的 Future 调 `set_result` 并抛 `InvalidStateError`，把分发
+        弄坏。持有 id 才能在关停时先把它摘掉。
+
+        监听走 `low_priority = True`：命令包的 `block` 默认是 `True`，所以到这里来的只有
+        没人处理过的闲聊，`/xxx` 这类指令不再进聊天语料。
         """
 
         while not self._closing:
-            listener = await CommandCaller.message_future(target = self.scene)
+            listener = await CommandCaller.message_future(
+                target = self.scene,
+                low_priority = True
+            )
             if self._closing:
                 await CommandCaller.cancel_message_future(listener.id)
                 return

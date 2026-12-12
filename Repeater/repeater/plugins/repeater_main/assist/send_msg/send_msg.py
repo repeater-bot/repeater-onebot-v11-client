@@ -349,6 +349,25 @@ class SendMsg:
         当前消息的缓冲区
         """
         return self._send_core.buffer
+
+    @property
+    def has_matcher(self) -> bool:
+        """
+        当前 SendCore 中是否包含 Matcher
+        """
+        return self._send_core.has_matcher
+
+    def start_propagation(self) -> None:
+        """
+        开始消息传播
+        """
+        self._send_core.start_propagation()
+
+    def stop_propagation(self) -> None:
+        """
+        停止消息传播
+        """
+        self._send_core.stop_propagation()
     
     async def get_hello_content(self) -> str:
         """

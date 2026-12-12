@@ -205,6 +205,20 @@ class BaseSendCore:
                 if matcher is None:
                     raise ValueError("Matcher can't be a target, because it's not given.")
 
+    @property
+    def has_matcher(self) -> bool:
+        return self._matcher is not None
+
+    def start_propagation(self) -> None:
+        if self._matcher is None:
+            raise ValueError("Matcher can't be a target, because it's not given.")
+        self._matcher.block = False
+
+    def stop_propagation(self) -> None:
+        if self._matcher is None:
+            raise ValueError("Matcher can't be a target, because it's not given.")
+        self._matcher.block = True
+
     def __repr__(self) -> str:
         args_map:  list[tuple[str, Any]] = [
             ("persona_info", self._persona_info),
