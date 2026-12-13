@@ -10,6 +10,7 @@ from ..assist_func import (
     text_content_cutter,
 )
 from ...client_configs import REPEATER_DEBUG_MODE, storage_configs
+from ..user_config import ChatOutput
 from ..network import HTTPCode
 from ..persona_info import PersonaInfo
 from ..scene import Scene
@@ -17,9 +18,7 @@ from ..namespace import Namespace
 from ..response import Response
 # circular import
 from ..base_client import (
-    ContentBlock,
-    TextBlock,
-    ImageBlock,
+    ContentUnit
 )
 from ..special_values import NoGive, nogive, is_no_give
 from typing import (
@@ -43,6 +42,7 @@ from .typings import (
     RENDER_HOOK,
 )
 from .send_core import BaseSendCore
+from .format_chat_context import format_chat_context
 
 logger = base_logger.bind(module = "SendMsg")
 
@@ -62,7 +62,7 @@ class SendMsg:
         ...             event = event,
         ...             args = args
         ...         ),
-        ...         matcher = matcher
+        ...         matcher = matcher # Matcher Instance
         ...     )
         ... )
         ...
@@ -161,6 +161,8 @@ class SendMsg:
         ):
         self._component: str = component
         self._send_core: BaseSendCore = send_core
+        self._prefix: Message = Message()
+        self._suffix: Message = Message()
 
     def __repr__(self) -> str:
         args_map:  list[tuple[str, Any]] = [
@@ -1695,41 +1697,115 @@ class SendMsg:
         """
         return MessageSegment.text(content)
 
-    @staticmethod
-    def _get_content_text(content: str | list[ContentBlock], response_max_length: int | None = 100) -> list[str]:
-        buffer: list[str] = []
-        if isinstance(content, str):
-            buffer.append("```")
-            if response_max_length is None:
-                buffer.append(content)
-            else:
-                buffer.append(text_content_cutter(content, response_max_length))
-            buffer.append("```")
-        elif isinstance(content, list):
-            for sub_content_block in content:
-                if isinstance(sub_content_block, TextBlock):
-                    buffer.append("```")
-                    if response_max_length is None:
-                        buffer.append(sub_content_block.text)
-                    else:
-                        buffer.append(text_content_cutter(sub_content_block.text, response_max_length))
-                    buffer.append("```")
-                elif isinstance(sub_content_block, ImageBlock):
-                    buffer.append(f"![{sub_content_block.image_url.url}]({sub_content_block.image_url.url})")
-                else:
-                    buffer.append(f"[Content {sub_content_block.__class__.__name__}]")
-        return buffer
+    async def format_chat_context(
+            self,
+            context: list[ContentUnit],
+            output_modes: ChatOutput | None = None,
+            text_length_score_threshold: float | None = None,
+            base_message: Message | None = None,
+            non_text_length_limit: int | None = 10,
+
+            style: str | None = None,
+            image_expiry_time: int | None = None,
+            html_template: str | None = None,
+            title: str | None = None,
+            document_bottom_comment: str | None = None,
+            width: int | None = None,
+            height: int | None = None,
+            direct_output: bool | None = None,
+            no_pre_labels: bool | None = None,
+            no_escape: bool | None = None,
+            quality: int | None = None,
+            namespace: Namespace | None = None,
+            reasoning_content_handler: Callable[[str], str] | None = None,
+            content_handler: Callable[[str], str] | None = None
+        ) -> Message:
+        """
+        格式化聊天上下文
+
+        :param context: 上下文内容
+        :param output_modes: 输出模式
+        :param text_length_score_threshold: 文本长度评分阈值
+        :param base_message: 基础消息
+        :param non_text_length_limit: 非文本长度限制
+        :param style: 样式
+        :param image_expiry_time: 图片过期时间
+        :param html_template: HTML模板
+        :param title: 标题
+        :param document_bottom_comment: 文档底部注释
+        :param width: 宽度
+        :param height: 高度
+        :param direct_output: 是否直接输出
+        :param no_pre_labels: 是否不预标签
+        :param no_escape: 是否不转义
+        :param quality: 质量
+        :param namespace: 命名空间
+        :param reasoning_content_handler: 推理内容过滤器
+        :param content_handler: 正文内容过滤器
+        """
+        reasoning_content_om = storage_configs.chat_output.reasoning_content
+        tool_content_om = storage_configs.chat_output.tool_content
+        content_om = storage_configs.chat_output.content
+        if output_modes is not None:
+            if output_modes.reasoning_content is not None:
+                reasoning_content_om = output_modes.reasoning_content
+            if output_modes.tool_content is not None:
+                tool_content_om = output_modes.tool_content
+            if output_modes.content is not None:
+                content_om = output_modes.content
+        
+        return await format_chat_context(
+            send_core = self._send_core,
+            context = context,
+            reasoning_content_om = reasoning_content_om,
+            tool_content_om = tool_content_om,
+            content_om = content_om,
+            text_length_score_threshold = text_length_score_threshold if text_length_score_threshold is not None else self.text_length_score_threshold,
+            base_message = base_message,
+            non_text_length_limit = non_text_length_limit,
+            tool_text_limit = storage_configs.max_tool_response_length,
+
+            reasoning_content_handler = reasoning_content_handler,
+            content_handler = content_handler,
+
+            style = style,
+            image_expiry_time = image_expiry_time,
+            html_template = html_template,
+            title = title,
+            document_bottom_comment = document_bottom_comment,
+            width = width,
+            height = height,
+            direct_output = direct_output,
+            no_pre_labels = no_pre_labels,
+            no_escape = no_escape,
+            quality = quality,
+            namespace = namespace
+        )
     
     @overload
     async def send_chat_response(
             self,
-            reasoning_content: str | None = None,
-            tools_content: str | None = None,
-            content: str | list[ContentBlock] = "",
+            context: list[ContentUnit],
+
+            output_modes: ChatOutput | None = None,
+            text_length_score_threshold: float | None = None,
+            base_message: Message | None = None,
+            non_text_length_limit: int | None = 10,
+
+            style: str | None = None,
+            image_expiry_time: int | None = None,
+            html_template: str | None = None,
             title: str | None = None,
             document_bottom_comment: str | None = None,
-            style: str | None = None,
-            html_template: str | None = None,
+            width: int | None = None,
+            height: int | None = None,
+            direct_output: bool | None = None,
+            no_pre_labels: bool | None = None,
+            no_escape: bool | None = None,
+            quality: int | None = None,
+            namespace: Namespace | None = None,
+            reasoning_content_handler: Callable[[str], str] | None = None,
+            content_handler: Callable[[str], str] | None = None,
             reply: bool = True,
             break_code: int = 0,
             continue_handler: Literal[False] = False
@@ -1738,13 +1814,27 @@ class SendMsg:
     @overload
     async def send_chat_response(
             self,
-            reasoning_content: str | None = None,
-            tools_content: str | None = None,
-            content: str | list[ContentBlock] = "",
+            context: list[ContentUnit],
+
+            output_modes: ChatOutput | None = None,
+            text_length_score_threshold: float | None = None,
+            base_message: Message | None = None,
+            non_text_length_limit: int | None = 10,
+
+            style: str | None = None,
+            image_expiry_time: int | None = None,
+            html_template: str | None = None,
             title: str | None = None,
             document_bottom_comment: str | None = None,
-            style: str | None = None,
-            html_template: str | None = None,
+            width: int | None = None,
+            height: int | None = None,
+            direct_output: bool | None = None,
+            no_pre_labels: bool | None = None,
+            no_escape: bool | None = None,
+            quality: int | None = None,
+            namespace: Namespace | None = None,
+            reasoning_content_handler: Callable[[str], str] | None = None,
+            content_handler: Callable[[str], str] | None = None,
             reply: bool = True,
             break_code: int = 0,
             continue_handler: Literal[True] = True
@@ -1752,13 +1842,27 @@ class SendMsg:
     
     async def send_chat_response(
             self,
-            reasoning_content: str | None = None,
-            tools_content: str | None = None,
-            content: str | list[ContentBlock] = "",
+            context: list[ContentUnit],
+
+            output_modes: ChatOutput | None = None,
+            text_length_score_threshold: float | None = None,
+            base_message: Message | None = None,
+            non_text_length_limit: int | None = 10,
+            
+            style: str | None = None,
+            image_expiry_time: int | None = None,
+            html_template: str | None = None,
             title: str | None = None,
             document_bottom_comment: str | None = None,
-            style: str | None = None,
-            html_template: str | None = None,
+            width: int | None = None,
+            height: int | None = None,
+            direct_output: bool | None = None,
+            no_pre_labels: bool | None = None,
+            no_escape: bool | None = None,
+            quality: int | None = None,
+            namespace: Namespace | None = None,
+            reasoning_content_handler: Callable[[str], str] | None = None,
+            content_handler: Callable[[str], str] | None = None,
             reply: bool = True,
             break_code: int = 0,
             continue_handler: bool = False
@@ -1766,12 +1870,25 @@ class SendMsg:
         """
         发送聊天响应
 
-        :param reasoning_content: 推理内容
-        :param tools_content: 工具内容
-        :param content: 文本内容
+        :param context: 上下文内容
+        :param output_modes: 输出模式
+        :param text_length_score_threshold: 文本长度评分阈值
+        :param base_message: 基础消息
+        :param non_text_length_limit: 非文本长度限制
+        :param style: 样式
+        :param image_expiry_time: 图片过期时间
+        :param html_template: HTML模板
         :param title: 标题
         :param document_bottom_comment: 文档底部注释
-        :param style: 样式
+        :param width: 宽度
+        :param height: 高度
+        :param direct_output: 是否直接输出
+        :param no_pre_labels: 是否不预标签
+        :param no_escape: 是否不转义
+        :param quality: 质量
+        :param namespace: 命名空间
+        :param reasoning_content_handler: 推理内容过滤器
+        :param content_handler: 正文内容过滤器
         :param html_template: HTML模板
         :param reply: 是否回复
         :param break_code: 返回码
@@ -1780,78 +1897,28 @@ class SendMsg:
         logger.info(
             "Send Chat Response"
         )
-        tasks: list[asyncio.Task[MessageSegment]] = []
-        if reasoning_content:
-            tasks.append(
-                asyncio.create_task(
-                    self.render_text_to_msg_segment(
-                        reasoning_content,
-                        title = title,
-                        document_bottom_comment = document_bottom_comment,
-                        style = style,
-                        html_template = html_template
-                    )
-                )
-            )
+        message = await self.format_chat_context(
+            context,
+            output_modes = output_modes,
+            text_length_score_threshold = text_length_score_threshold,
+            base_message = base_message,
+            non_text_length_limit = non_text_length_limit,
 
-        if tools_content:
-            tasks.append(
-                asyncio.create_task(
-                    self.render_text_to_msg_segment(
-                        tools_content,
-                        title = title,
-                        document_bottom_comment = document_bottom_comment,
-                        style = style,
-                        html_template = html_template
-                    )
-                )
-            )
-        
-        if isinstance(content, str) and content:
-            if self.text_length_score(content) >= self.text_length_score_threshold:
-                tasks.append(
-                    asyncio.create_task(
-                        self.render_text_to_msg_segment(
-                            content,
-                        title = title,
-                        document_bottom_comment = document_bottom_comment,
-                        style = style,
-                        html_template = html_template
-                        )
-                    )
-                )
-            else:
-                
-                tasks.append(
-                    asyncio.create_task(
-                        self._get_text_message(content)
-                    )
-                )
-        elif isinstance(content, list) and content:
-            tasks.append(
-                asyncio.create_task(
-                    self.render_text_to_msg_segment(
-                    message = "\n".join(
-                        self._get_content_text(
-                            content
-                        )
-                    ),
-                    title = title,
-                    document_bottom_comment = document_bottom_comment,
-                    style = style,
-                    html_template = html_template
-                    )
-                )
-            )
-        else:
-            tasks.append(
-                asyncio.create_task(
-                    self.empty_message()
-                )
-            )
-        
-        results = await asyncio.gather(*tasks)
-        message = Message(results)
+            style = style,
+            image_expiry_time = image_expiry_time,
+            html_template = html_template,
+            title = title,
+            document_bottom_comment = document_bottom_comment,
+            width = width,
+            height = height,
+            direct_output = direct_output,
+            no_pre_labels = no_pre_labels,
+            no_escape = no_escape,
+            quality = quality,
+            namespace = namespace,
+            reasoning_content_handler = reasoning_content_handler,
+            content_handler = content_handler
+        )
 
         await self._send(
             message,

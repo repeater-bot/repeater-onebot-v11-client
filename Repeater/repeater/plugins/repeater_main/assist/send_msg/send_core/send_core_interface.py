@@ -147,7 +147,7 @@ class BaseSendCore:
     def __init__(
             self,
             persona_info: PersonaInfo,
-            matcher: Type[Matcher],
+            matcher: Matcher,
             reply: MessageSegment | None = None,
             prefix: Message | None = None,
             suffix: Message | None = None,
@@ -161,7 +161,7 @@ class BaseSendCore:
     def __init__(
             self,
             persona_info: PersonaInfo,
-            matcher: Type[Matcher] | None = None,
+            matcher: Matcher | None = None,
             reply: MessageSegment | None = None,
             prefix: Message | None = None,
             suffix: Message | None = None,
@@ -174,7 +174,7 @@ class BaseSendCore:
     def __init__(
             self,
             persona_info: PersonaInfo,
-            matcher: Type[Matcher] | None = None,
+            matcher: Matcher | None = None,
             reply: MessageSegment | None = None,
             prefix: Message | None = None,
             suffix: Message | None = None,
@@ -182,13 +182,13 @@ class BaseSendCore:
             send_target: SendType = SendType.AUTO,
             send_hook: list[SEND_HOOK] | None = None,
             render_hook: list[RENDER_HOOK] | None = None,
-        ):
+        ) -> None:
         self._persona_info: PersonaInfo = persona_info
         self._reply: MessageSegment | None = reply
         self._prefix: Message = prefix or Message()
         self._suffix: Message = suffix or Message()
         self._chat_tts_api = ChatTTSAPI()
-        self._matcher: Type[Matcher] | None = matcher
+        self._matcher: Matcher | None = matcher
         self._target: Scene | None = target
         self._send_hook: list[SEND_HOOK] | None = send_hook
         self._render_hook: list[RENDER_HOOK] | None = render_hook
@@ -236,7 +236,7 @@ class BaseSendCore:
     def copy(
             self,
             persona_info: PersonaInfo | NoGive = nogive,
-            matcher: Type[Matcher] | None | NoGive = nogive,
+            matcher: Matcher | None | NoGive = nogive,
             reply: MessageSegment | None | NoGive = nogive,
             prefix: Message | None | NoGive = nogive,
             suffix: Message | None | NoGive = nogive,
@@ -290,7 +290,11 @@ class BaseSendCore:
         return self._chat_tts_api
 
     @property
-    def matcher(self) -> Type[Matcher] | None:
+    def matcher_type(self) -> Type[Matcher] | None:
+        return type(self._matcher) if self._matcher else None
+
+    @property
+    def matcher(self) -> Matcher | None:
         return self._matcher
 
     @property
