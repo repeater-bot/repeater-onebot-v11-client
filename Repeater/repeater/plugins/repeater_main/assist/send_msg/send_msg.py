@@ -7,7 +7,6 @@ from pathlib import Path
 from nonebot.adapters.onebot.v11 import MessageSegment, Message
 from ..assist_func import (
     text_length_score,
-    text_content_cutter,
 )
 from ...client_configs import REPEATER_DEBUG_MODE, storage_configs
 from ..user_config import ChatOutput
