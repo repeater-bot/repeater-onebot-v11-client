@@ -215,7 +215,7 @@ class CommandPackage(ABC, Generic[T]):
     def __repr__(self):
         return f"{self.__class__.__name__}()"
 
-    async def message_enter(self, task_id: uuid.UUID, bot: Bot, event: MessageEvent, matcher: Type[Matcher]) -> tuple[PersonaInfo, SendMsg]:
+    async def message_enter(self, task_id: uuid.UUID, bot: Bot, event: MessageEvent, matcher: Matcher) -> tuple[PersonaInfo, SendMsg]:
         """
         Called by the message-matcher wrapper (CommandCaller.get_message_handler) before a run
         starts, for every message this package matches.
@@ -245,7 +245,7 @@ class CommandPackage(ABC, Generic[T]):
         )
         return persona_info, send_msg
 
-    async def command_enter(self, task_id: uuid.UUID, bot: Bot, event: MessageEvent, args: Message, matcher: Type[Matcher]) -> tuple[PersonaInfo, SendMsg]:
+    async def command_enter(self, task_id: uuid.UUID, bot: Bot, event: MessageEvent, args: Message, matcher: Matcher) -> tuple[PersonaInfo, SendMsg]:
         """
         Called by the command-matcher wrapper (CommandCaller.get_command_handler) before a run
         starts, for every message that matches this package's command.

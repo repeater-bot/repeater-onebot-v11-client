@@ -558,7 +558,10 @@ class CommandCaller:
         return cls.commands[package]
 
     @classmethod
-    def get_command_handler(cls, package: CommandPackage[T_Handler_Result], matcher: Type[Matcher]) -> Callable[[Bot, MessageEvent, Message], Awaitable[T_Handler_Result | Any | SubCmdBreaked | None | NoReturn]]:
+    def get_command_handler(
+        cls,
+        package: CommandPackage[T_Handler_Result]
+    ) -> Callable[[Bot, MessageEvent, Matcher, Message], Awaitable[T_Handler_Result | Any | SubCmdBreaked | None | NoReturn]]:
         """
         Get the command handler.
 
@@ -566,8 +569,13 @@ class CommandCaller:
         :param matcher: The matcher.
         :return: The command handler.
         """
-        async def command_handler(bot: Bot, event: MessageEvent, args: Message = CommandArg()) -> T_Handler_Result | Any | SubCmdBreaked | None | NoReturn:
-            nonlocal package, matcher
+        async def command_handler(
+            bot: Bot,
+            event: MessageEvent,
+            matcher: Matcher,
+            args: Message = CommandArg()
+        ) -> T_Handler_Result | Any | SubCmdBreaked | None | NoReturn:
+            nonlocal package
             logger.info(
                 "Run command handler: {name}",
                 name = package.component,
@@ -589,7 +597,10 @@ class CommandCaller:
         return command_handler
     
     @classmethod
-    def get_message_handler(cls, package: CommandPackage[T_Handler_Result], matcher: Type[Matcher]) -> Callable[[Bot, MessageEvent], Awaitable[T_Handler_Result | Any | SubCmdBreaked | None | NoReturn]]:
+    def get_message_handler(
+        cls,
+        package: CommandPackage[T_Handler_Result]
+    ) -> Callable[[Bot, MessageEvent, Matcher], Awaitable[T_Handler_Result | Any | SubCmdBreaked | None | NoReturn]]:
         """
         Get the message handler.
 
@@ -597,8 +608,12 @@ class CommandCaller:
         :param matcher: The matcher.
         :return: The message handler.
         """
-        async def message_handler(bot: Bot, event: MessageEvent) -> T_Handler_Result | Any | SubCmdBreaked | None | NoReturn:
-            nonlocal package, matcher
+        async def message_handler(
+            bot: Bot,
+            event: MessageEvent,
+            matcher: Matcher,
+        ) -> T_Handler_Result | Any | SubCmdBreaked | None | NoReturn:
+            nonlocal package
             logger.info(
                 "Run message handler: {name}",
                 name = package.component,
@@ -1150,7 +1165,7 @@ class CommandCaller:
                 start_time = time.time_ns(),
                 start_monotonic_time = time.perf_counter_ns(),
                 package = package,
-                matcher = send_msg.send_core.matcher,
+                matcher = send_msg.send_core.matcher_type,
                 persona_info = persona_info,
                 send_msg = send_msg,
                 task = task
@@ -1793,12 +1808,12 @@ class CommandCaller:
         Union[
         # Command Handler
             Callable[
-                [Bot, MessageEvent, Message],
+                [Bot, MessageEvent, Matcher, Message],
                 Awaitable[T_Handler_Result | Any | SubCmdBreaked | None]
             ],
             # Message Handler
             Callable[
-                [Bot, MessageEvent],
+                [Bot, MessageEvent, Matcher],
                 Awaitable[T_Handler_Result | Any | SubCmdBreaked | None]
             ]
         ]
@@ -1839,7 +1854,7 @@ class CommandCaller:
                         "Register Command Handler: {name}",
                         name = package_instance.component
                     )
-                handler = cls.get_command_handler(package_instance, matcher)
+                handler = cls.get_command_handler(package_instance)
             case ListenType.Message:
                 matcher = cls._create_message_matcher(package_instance)
                 if storage_configs.log_registed_handler_name:
@@ -1847,7 +1862,7 @@ class CommandCaller:
                         "Register Message Handler: {name}",
                         name = package_instance.component
                     )
-                handler = cls.get_message_handler(package_instance, matcher)
+                handler = cls.get_message_handler(package_instance)
             case _:
                 raise ValueError(f"{package_instance.listen_type} is not supported")
         return package_instance, matcher, handler
@@ -1861,12 +1876,12 @@ class CommandCaller:
         handler: Union[
             # Command Handler
             Callable[
-                [Bot, MessageEvent, Message],
+                [Bot, MessageEvent, Matcher, Message],
                 Awaitable[T_Handler_Result | Any | SubCmdBreaked | None]
             ],
             # Message Handler
             Callable[
-                [Bot, MessageEvent],
+                [Bot, MessageEvent, Matcher],
                 Awaitable[T_Handler_Result | Any | SubCmdBreaked | None]
             ]
         ]
