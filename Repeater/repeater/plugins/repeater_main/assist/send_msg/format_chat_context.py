@@ -72,7 +72,7 @@ async def format_chat_context(
         if render_buffer:
             rendered_image = MessageSegment.image(
                 file = await send_core.render_text(
-                    text = "\n".join(render_buffer),
+                    text = "\n\n".join(render_buffer),
                     style = style,
                     image_expiry_time = image_expiry_time,
                     html_template = html_template,

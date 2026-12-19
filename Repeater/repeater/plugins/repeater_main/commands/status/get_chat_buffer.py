@@ -1,4 +1,9 @@
-from ...assist import PersonaInfo, SendMsg
+from ...assist import (
+    PersonaInfo,
+    SendMsg,
+    ContentRole,
+    ContentUnit,
+)
 from ...cmd_info import CmdTypes
 from ...command_register import(
     CommandCaller,
@@ -40,8 +45,13 @@ class GetChatBuffer(CommandPackage):
                 if persona_info.message_stripped_str in buffer_response.buffers:
                     buffer = buffer_response.buffers[persona_info.message_stripped_str]
                     await send_msg.send_chat_response(
-                        reasoning_content = buffer.reasoning,
-                        content = buffer.content
+                        [
+                            ContentUnit(
+                                role = ContentRole.ASSISTANT,
+                                reasoning_content = buffer.reasoning,
+                                content = buffer.content
+                            )
+                        ]
                     )
         
         send_msg.break_handler()
