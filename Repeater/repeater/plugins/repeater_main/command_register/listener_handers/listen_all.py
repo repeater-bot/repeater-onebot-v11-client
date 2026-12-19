@@ -1,9 +1,9 @@
 import asyncio
-from .objects.package import CommandPackage
-from .objects.listen_type import ListenType
-from .caller import CommandCaller
-from ..cmd_info import CmdTypes
-from ..assist import PersonaInfo, SendMsg, SendType
+from ..objects.package import CommandPackage
+from ..objects.listen_type import ListenType
+from ..caller import CommandCaller
+from ...cmd_info import CmdTypes
+from ...assist import PersonaInfo, SendMsg, SendType
 
 @CommandCaller.register
 class FrameworkMessageListener(CommandPackage):

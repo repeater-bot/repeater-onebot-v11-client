@@ -1,7 +1,7 @@
 import math
 
 from .request_log import RequestLogObject
-from ..content_unit import ContentUnit
+from ...assist import ContentUnit
 from pydantic import BaseModel, ConfigDict, Field
 from enum import StrEnum
 

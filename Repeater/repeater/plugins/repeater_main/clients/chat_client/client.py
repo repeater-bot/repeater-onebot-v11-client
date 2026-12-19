@@ -6,12 +6,10 @@ from typing import (
     Any
 )
 from .chat_buffer import ChatBufferResponse
-from ..content_role import ContentRole
 from .response_body import ChatResponse
 from .break_response_body import BreakResponse
 from .cross_user_data_routing import CrossUserDataRouting
-from ...assist import Response, BaseClient
-from ..content_unit import ContentUnit
+from ...assist import Response, BaseClient, ContentRole, ContentUnit
 from ...client_configs import *
 from .request_model import ChatRequestModel, ChatUserInfo, AdditionalData
 from ..._adaptation_info import __adaptation__, __adaptation_text__

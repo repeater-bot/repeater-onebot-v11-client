@@ -147,7 +147,7 @@ class BaseSendCore:
     def __init__(
             self,
             persona_info: PersonaInfo,
-            matcher: Type[Matcher],
+            matcher: Matcher,
             reply: MessageSegment | None = None,
             prefix: Message | None = None,
             suffix: Message | None = None,
@@ -161,7 +161,7 @@ class BaseSendCore:
     def __init__(
             self,
             persona_info: PersonaInfo,
-            matcher: Type[Matcher] | None = None,
+            matcher: Matcher | None = None,
             reply: MessageSegment | None = None,
             prefix: Message | None = None,
             suffix: Message | None = None,
@@ -174,7 +174,7 @@ class BaseSendCore:
     def __init__(
             self,
             persona_info: PersonaInfo,
-            matcher: Type[Matcher] | None = None,
+            matcher: Matcher | None = None,
             reply: MessageSegment | None = None,
             prefix: Message | None = None,
             suffix: Message | None = None,
@@ -182,13 +182,13 @@ class BaseSendCore:
             send_target: SendType = SendType.AUTO,
             send_hook: list[SEND_HOOK] | None = None,
             render_hook: list[RENDER_HOOK] | None = None,
-        ):
+        ) -> None:
         self._persona_info: PersonaInfo = persona_info
         self._reply: MessageSegment | None = reply
         self._prefix: Message = prefix or Message()
         self._suffix: Message = suffix or Message()
         self._chat_tts_api = ChatTTSAPI()
-        self._matcher: Type[Matcher] | None = matcher
+        self._matcher: Matcher | None = matcher
         self._target: Scene | None = target
         self._send_hook: list[SEND_HOOK] | None = send_hook
         self._render_hook: list[RENDER_HOOK] | None = render_hook
@@ -204,6 +204,20 @@ class BaseSendCore:
             case SendType.MATCHER:
                 if matcher is None:
                     raise ValueError("Matcher can't be a target, because it's not given.")
+
+    @property
+    def has_matcher(self) -> bool:
+        return self._matcher is not None
+
+    def start_propagation(self) -> None:
+        if self._matcher is None:
+            raise ValueError("Matcher can't be a target, because it's not given.")
+        self._matcher.block = False
+
+    def stop_propagation(self) -> None:
+        if self._matcher is None:
+            raise ValueError("Matcher can't be a target, because it's not given.")
+        self._matcher.block = True
 
     def __repr__(self) -> str:
         args_map:  list[tuple[str, Any]] = [
@@ -222,7 +236,7 @@ class BaseSendCore:
     def copy(
             self,
             persona_info: PersonaInfo | NoGive = nogive,
-            matcher: Type[Matcher] | None | NoGive = nogive,
+            matcher: Matcher | None | NoGive = nogive,
             reply: MessageSegment | None | NoGive = nogive,
             prefix: Message | None | NoGive = nogive,
             suffix: Message | None | NoGive = nogive,
@@ -231,7 +245,7 @@ class BaseSendCore:
             send_hook: list[SEND_HOOK] | None | NoGive = nogive,
             render_hook: list[RENDER_HOOK] | None | NoGive = nogive,
         ) -> "BaseSendCore ":
-        persona_info = persona_info if not is_no_give(persona_info) else self._persona_info.copy()
+        persona_info = persona_info if not is_no_give(value=persona_info) else self._persona_info.copy()
         matcher = matcher if not is_no_give(matcher) else self._matcher
         reply = reply if not is_no_give(reply) else self._reply
         prefix = prefix if not is_no_give(prefix) else self._prefix
@@ -276,7 +290,11 @@ class BaseSendCore:
         return self._chat_tts_api
 
     @property
-    def matcher(self) -> Type[Matcher] | None:
+    def matcher_type(self) -> Type[Matcher] | None:
+        return type(self._matcher) if self._matcher else None
+
+    @property
+    def matcher(self) -> Matcher | None:
         return self._matcher
 
     @property
@@ -317,6 +335,27 @@ class BaseSendCore:
             case SendType.MATCHER:
                 if self._matcher is None:
                     raise ValueError("Matcher can't be a target, because it's not given.")
+    
+    def add_send_hook(self, hook: SEND_HOOK) -> None:
+        """
+        添加一个发送钩子
+
+        :param hook: 发送钩子
+        """
+        if self._send_hook is None:
+            self._send_hook = []
+        self._send_hook.append(hook)
+
+    def add_render_hook(self, hook: RENDER_HOOK) -> None:
+        """
+        添加一个渲染钩子
+
+        :param hook: 渲染钩子
+        """
+        if self._render_hook is None:
+            self._render_hook = []
+        self._render_hook.append(hook)
+    
     @staticmethod
     def handler_finished() -> NoReturn:
         """

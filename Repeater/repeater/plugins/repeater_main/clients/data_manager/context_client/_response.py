@@ -1,7 +1,5 @@
 from pydantic import BaseModel, Field
-from enum import StrEnum
-from ...content_role import ContentRole
-from ...content_unit import ContentUnit
+from ....assist import ContentRole, ContentUnit
 
 class WithdrawResponse(BaseModel):
     status: str = "success"

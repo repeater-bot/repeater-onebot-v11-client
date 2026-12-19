@@ -204,7 +204,9 @@ class BaseChat(CommandPackage):
         chat_send_msg = ChatSendMsg(
             component = send_msg.component,
             response = response,
-            send_core = send_msg.send_core
+            send_core = send_msg.send_core,
+            reasoning_content_handler = self.reason_filters,
+            content_handler = self.filters
         )
         return chat_send_msg
 

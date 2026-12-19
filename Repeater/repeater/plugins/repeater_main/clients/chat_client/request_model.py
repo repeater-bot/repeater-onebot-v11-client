@@ -1,9 +1,8 @@
 from pydantic import BaseModel
 from typing import Any
-from ..content_role import ContentRole
+from ...assist import ContentRole, ContentUnit
 from .cross_user_data_routing import CrossUserDataRouting
 from ...client_configs import storage_configs
-from ..content_unit import ContentUnit
 
 class ChatUserInfo(BaseModel):
     username: str | None = None

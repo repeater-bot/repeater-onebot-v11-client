@@ -2,7 +2,7 @@ import httpx
 import orjson
 
 from ....client_configs import *
-from ....assist import Response
+from ....assist import Response, ContentUnit
 from ....logger import logger as base_logger
 from ._response import (
     WithdrawResponse,
@@ -11,7 +11,6 @@ from ._response import (
     ContextPairsResponse
 )
 from .._base_user_data_client import UserDataClient
-from ...content_unit import ContentUnit
 
 logger = base_logger.bind(module = "Context.Core")
 
@@ -74,6 +73,19 @@ class ContextClient(UserDataClient):
             )
         else:
             return Response(response)
+    # endregion
+
+    # region set context
+    async def set_context(self, contents: list[ContentUnit]) -> Response[None]:
+        logger.info("Setting context")
+        response = await self.client.post(
+            self.join_url_static(SET_CONTEXT_ROUTE, self.namespace_str),
+            content = orjson.dumps([data.model_dump() for data in contents]),
+            headers = {"Content-Type": "application/json; charset=utf-8"},
+        )
+        return Response(
+            response
+        )
 
     async def get_context_contents(self, branch_id: str | None = None) -> Response[list[str]]:
         logger.info("Getting context contents")

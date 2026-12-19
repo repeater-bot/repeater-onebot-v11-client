@@ -1,5 +1,18 @@
 from nonebot import logger
-from ....assist import PersonaInfo, SendMsg, Response
+from ....assist import (
+    PersonaInfo,
+    SendMsg,
+    Response,
+    ContentRole,
+    ContentBlockType,
+    ContentBlock,
+    is_content_block,
+    TextBlock,
+    ImageBlock,
+    VideoBlock,
+    AudioBlock,
+    FileBlock,
+)
 from ....cmd_info import CmdTypes
 from ....command_register import(
     CommandCaller
@@ -7,7 +20,6 @@ from ....command_register import(
 from ....clients import (
     ContextClient,
     ChatClient,
-    ContentRole,
     ChatResponse
 )
 from ..._bases import BaseChat, SendMessage
@@ -63,13 +75,34 @@ class Regenerate(BaseChat):
         
         context = data.deleted_context
         user_input: list[str] = []
+        images: list[str] = []
+        audios: list[str] = []
+        videos: list[str] = []
+        files: list[str] = []
         for unit in context:
             if unit.role == ContentRole.USER:
-                user_input.append(
-                    self.sub_user_raw_input(unit.content)
-                )
+                if isinstance(unit.content, str):
+                    user_input.append(
+                        self.sub_user_raw_input(unit.content)
+                    )
+                elif isinstance(unit.content, TextBlock):
+                    user_input.append(
+                        self.sub_user_raw_input(unit.content.text)
+                    )
+                elif isinstance(unit.content, ImageBlock):
+                    images.append(unit.content.image_url.url)
+                elif isinstance(unit.content, AudioBlock):
+                    audios.append(unit.content.input_audio.data)
+                elif isinstance(unit.content, VideoBlock):
+                    videos.append(unit.content.video_url.url)
+                elif isinstance(unit.content, FileBlock):
+                    files.append(unit.content.file.file_data)
 
         send_messages.text = "\n\n".join(user_input)
+        send_messages.images = images
+        send_messages.audios = audios
+        send_messages.videos = videos
+        send_messages.files = files
 
         return await super().send_message(
             client,

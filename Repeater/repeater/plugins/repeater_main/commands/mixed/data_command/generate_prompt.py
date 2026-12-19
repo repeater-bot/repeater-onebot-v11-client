@@ -1,12 +1,12 @@
 from nonebot import logger
-from ....assist import PersonaInfo, SendMsg
+from ....assist import PersonaInfo, SendMsg, ContentRole, TextBlock
 from ....cmd_info import CmdTypes
 from ....command_register import(
     CommandCaller,
     CommandPackage
 )
 from ....storage import async_text_storage
-from ....clients import PromptClient, ChatClient, ContentRole
+from ....clients import PromptClient, ChatClient
 from ._default_meta_prompt import META_PROMPT
 
 
@@ -74,7 +74,16 @@ class GeneratePrompt(CommandPackage):
         text_buffer:list[str] = []
         for buffer in data.context.context_list:
             if buffer.role == ContentRole.USER:
-                text_buffer.append(buffer.content)
+                if isinstance(buffer.content, str):
+                    text_buffer.append(buffer.content)
+                elif isinstance(buffer.content, list):
+                    for content in buffer.content:
+                        if isinstance(content, TextBlock):
+                            text_buffer.append(content.text)
+                        else:
+                            await send_msg.send_error(f"Invalid content block type: {content.__class__.__name__}")
+                else:
+                    await send_msg.send_error(f"Invalid content type: {buffer.content.__class__.__name__}")
         text = "\n\n".join(text_buffer)
         prompt_response = await prompt_client.set_prompt(text)
         if prompt_response:

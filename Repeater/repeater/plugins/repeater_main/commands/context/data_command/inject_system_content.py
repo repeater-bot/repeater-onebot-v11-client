@@ -1,11 +1,10 @@
-from ....assist import PersonaInfo, SendMsg
+from ....assist import PersonaInfo, SendMsg, ContentRole, ContentUnit
 from ....cmd_info import CmdTypes
 from ....command_register import(
     CommandCaller,
     CommandPackage
 )
-from ....clients import ContextClient, ContentRole, ContentUnit
-
+from ....clients import ContextClient
 
 @CommandCaller.register
 class InjectSystemContent(CommandPackage):
@@ -25,8 +24,8 @@ class InjectSystemContent(CommandPackage):
         context_client = ContextClient(persona_info, user_config)
         response = await context_client.inject_context(
             content_unit=ContentUnit(
-                content=persona_info.message_stripped_str,
-                role=ContentRole.SYSTEM
+                content = persona_info.message_stripped_str,
+                role = ContentRole.SYSTEM
             )
         )
 
