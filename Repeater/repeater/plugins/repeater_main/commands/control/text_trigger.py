@@ -65,9 +65,12 @@ class TextTrigger(CommandPackage):
                     )
                 )
 
-            copied_send_msg = send_msg.copy(
+            copied_send_core = send_msg.send_core.copy(
                 persona_info = new_commands,
                 reply = persona_info.reply,
+            )
+            copied_send_msg = send_msg.copy(
+                send_core = copied_send_core,
             )
 
             await CommandCaller.horizontal_call(

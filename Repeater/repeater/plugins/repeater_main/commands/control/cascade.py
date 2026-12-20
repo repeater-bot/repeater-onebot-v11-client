@@ -68,11 +68,8 @@ class Cascade(CommandPackage):
         last_code: int | None = None
         async with CommandCaller.variable_lock:
             user_variables = CommandCaller.variables.setdefault(persona_info.namespace, Variables())
-        for index, (package_instance, info) in enumerate(tasks):
-            copied_send_msg = send_msg.copy(
-                component = package_instance.component
-            )
-
+        base_send_hooks = list(send_msg.send_core.send_hook or [])
+        for package_instance, info in tasks:
             # 如果当前命令无参数且有上一步结果，使用上一步结果
             if info:
                 messages: list[str] = str(info.message).splitlines()
@@ -87,20 +84,38 @@ class Cascade(CommandPackage):
                         )
                     else:
                         new_messages.append(message)
-                
+
                 info = info.copy(
                     args = persona_info.make_message(
                         "\n".join(new_messages)
                     )
                 )
-            elif not info and last_result:
+            elif last_result:
                 info = last_result
-            elif index != 0:
-                await copied_send_msg.send_any(last_result.message)
-                continue
-            
-            copied_send_msg.send_type = SendType.BUFFER
-            
+
+            # 用 send_hook 收集子命令的输出：enter_handler 会给每个子命令再 copy 一次
+            # send_core（新 buffer），所以不能再 drain copied_send_msg.buffer。
+            captured: list[Message] = []
+
+            async def collect_message(
+                type: SendType,
+                message: Message,
+                reply: bool = True,
+                break_code: int = 0,
+                continue_handler: bool = False,
+            ) -> None:
+                captured.append(message)
+
+            copied_send_core = send_msg.send_core.copy(
+                persona_info = info,
+                send_target = SendType.BUFFER,
+                send_hook = [*base_send_hooks, collect_message],
+            )
+            copied_send_msg = send_msg.copy(
+                component = package_instance.component,
+                send_core = copied_send_core,
+            )
+
             result = await CommandCaller.horizontal_call(
                 package_instance,
                 fill_var(info, user_variables),
@@ -111,18 +126,16 @@ class Cascade(CommandPackage):
                 last_code = result.code
             else:
                 last_code = None
-            
+
             current_result = Message()
-            while copied_send_msg.buffer.qsize() > 0:
-                buffer_result = await copied_send_msg.buffer.get()
-                new_message = buffer_result.message
-                if isinstance(new_message, Message):
-                    current_result.extend(new_message)
+            for message in captured:
+                if isinstance(message, Message):
+                    current_result.extend(message)
                 else:
-                    current_result.append(new_message)
-            
+                    current_result.append(message)
+
             last_result = info.copy(args = current_result)
-        
+
         if last_result:
             last_result_message = last_result.message
             await send_msg.send_any(

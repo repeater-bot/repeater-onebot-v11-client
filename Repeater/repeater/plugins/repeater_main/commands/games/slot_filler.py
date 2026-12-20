@@ -136,8 +136,11 @@ class SlotFiller(CommandPackage):
                 items
             )
             
-            new_send_msg = send_msg.copy(
+            new_send_core = send_msg.send_core.copy(
                 reply = new_message.reply
+            )
+            new_send_msg = send_msg.copy(
+                send_core = new_send_core
             )
 
             if new_text is None:

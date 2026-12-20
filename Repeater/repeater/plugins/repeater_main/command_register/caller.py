@@ -1259,11 +1259,8 @@ class CommandCaller:
                         if listener is not None:
                             listener.set_result(send_datas)
 
-        if send_msg.send_core.send_hook is None:
-            send_hooks = [get_message_outputs]
-        else:
-            send_hooks = send_msg.send_core.send_hook
-            send_hooks.append(get_message_outputs)
+        send_hooks = list(send_msg.send_core.send_hook or [])
+        send_hooks.append(get_message_outputs)
 
         copied_send_core = send_msg.send_core.copy(
             send_hook = send_hooks
