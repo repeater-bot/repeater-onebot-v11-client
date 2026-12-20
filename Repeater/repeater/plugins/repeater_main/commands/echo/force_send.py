@@ -13,14 +13,14 @@ class ForceSend(CommandPackage):
         "FS",
         "force_send",
         "ForceSend",
-        "Force_Send"
+        "Force_Send",
         "FORCESEND",
     }
     cmd_type = CmdTypes.ECHO
     description = f"""
-    Echo a message.
-    If not arguments, echo the last message.
-    And force-feed the content from anywhere.
+    Send a message immediately with the API send target, overriding the
+    inherited send mode (for example BUFFER inside /cascade or /merge).
+    If no arguments are given, wait for the next message.
 
     Usage:
     ```
@@ -47,8 +47,9 @@ class ForceSend(CommandPackage):
             # 如果不为空，直接从命令参数提取消息
             message =  persona_info.message
 
-        # 将发送模式改为 API
-        send_msg.send_core.copy(send_target = SendType.API)
+        # 复制一份 send_core，把发送模式改为 API（不污染原来的发送设置）
+        copied_send_core = send_msg.send_core.copy(send_target = SendType.API)
+        copied_send_msg = send_msg.copy(send_core = copied_send_core)
 
         # 将消息发送出去
-        await send_msg.send_any(message, reply = False)
+        await copied_send_msg.send_any(message, reply = False)
