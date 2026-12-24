@@ -8,7 +8,7 @@ from datetime import datetime
 import orjson
 
 from ....clients import ChatClient
-from ....assist import EnterType, PersonaInfo
+from ....assist import EnterType, PersonaInfo, Response
 from ....command_register import CommandCaller
 from ....logger import logger as base_logger
 from ....client_configs import ChatLoopConfigs
@@ -491,13 +491,18 @@ class ChatLoopSession:
                 status = self.status_name
             )
 
-    async def enter_chat_loop(self) -> None:
+    async def _send_enter_prompt(self) -> None:
+        """发进入提示；自动收缩后重发也走这里，不再检查其响应，免得打转。"""
+
         if self.client is None:
             return
         await self.client.send_message(
             message = self.configs.enter_prompt,
             raw_message = True
         )
+
+    async def enter_chat_loop(self) -> None:
+        await self._send_enter_prompt()
 
     async def send_messages(
         self,
@@ -527,10 +532,37 @@ class ChatLoopSession:
                 datetime.now().isoformat(timespec = "seconds")
             )
         
-        await self.client.send_message(
+        response = await self.client.send_message(
             message = text,
             raw_message = True
         )
+        await self._check_compaction(response)
+
+    async def _check_compaction(self, response: Response) -> None:
+        """
+        后端把上下文自动收缩到新分支后，给新分支补发一次进入提示。
+
+        收缩由后端自己完成并把活动分支切过去，插件侧只需要察觉：响应里
+        `compact_new_branch` 非空就说明这一轮刚收缩过，`branch_id` 是收缩前的分支。
+        新分支的上下文里没有原先的进入提示，不补发的话模型不再知道自己处于消息收发
+        模式。这里只补发、不再看补发请求的响应，避免「收缩→补发→又收缩」打转。
+        """
+
+        try:
+            data = response.get_data()
+        except Exception:
+            logger.exception("Chat loop failed to read the chat response")
+            return
+
+        if data is None or not getattr(data, "compact_new_branch", None):
+            return
+
+        logger.info(
+            "Chat loop context was compacted: {branch} -> {new_branch}",
+            branch = getattr(data, "branch_id", None),
+            new_branch = data.compact_new_branch
+        )
+        await self._send_enter_prompt()
 
     async def format_messages(self, messages: list[PersonaInfo]) -> str:
         """
