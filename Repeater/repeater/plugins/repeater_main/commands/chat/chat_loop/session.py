@@ -622,7 +622,18 @@ class ChatLoopSession:
         """
         buffer: list[str] = []
 
-        reply_msgs = await message.from_reply_msgs()
+        try:
+            reply_msgs = await message.from_reply_msgs()
+        except Exception:
+            # 取引用要打平台接口，可能失败（被引用消息已撤回、过期或平台报 message
+            # not found）。引用只是给模型的补充信息，不能让它把整批提交带崩——那样
+            # 这一批会一直留在重试队列里反复失败，永远发不出去
+            logger.exception(
+                "Chat loop failed to fetch the quoted message: {message_id}",
+                message_id = message.message_id
+            )
+            reply_msgs = []
+
         if not reply_msgs:
             return self._unresolved_quote_line(message.message_cqcode)
         
