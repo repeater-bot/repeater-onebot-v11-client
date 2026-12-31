@@ -34,6 +34,8 @@ class ChatResponse(BaseModel):
     request_log: list[RequestLogObject] | None = None
     request_statistics: str = ""
     status: int = 200
+    branch_id: str | None = None
+    compact_new_branch: str | None = None
 
 class TokensCount(BaseModel):
     """
